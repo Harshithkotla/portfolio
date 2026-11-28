@@ -14,6 +14,10 @@ exports.handler = async (event) => {
   console.info("[auth-login] stage=config", {
     isConfigured: config.isConfigured,
     urlValid: config.urlValid,
+    urlHostname: config.urlHostname || null,
+    rawUrlPathname: config.rawUrlPathname || null,
+    hadUnexpectedPath: config.hadUnexpectedPath,
+    hadSearchOrHash: config.hadSearchOrHash,
     anonKeyKind: config.anonKeyKind,
     serviceKeyKind: config.serviceKeyKind,
     hasAdminEmail: Boolean(config.adminEmail),
@@ -62,6 +66,12 @@ exports.handler = async (event) => {
     return jsonResponse(500, { error: "Failed to initialize authentication client." });
   }
 
+  const constructedAuthPathname = `${anonClient.authUrl?.pathname || ""}/token?grant_type=password`;
+  console.info("[auth-login] stage=client_ready", {
+    urlHostname: config.urlHostname,
+    constructedAuthPathname,
+  });
+
   let data;
   let error;
   try {
@@ -73,6 +83,8 @@ exports.handler = async (event) => {
     console.error("[auth-login] stage=signInWithPassword_exception", {
       name: err?.name,
       message: err?.message,
+      urlHostname: config.urlHostname,
+      constructedAuthPathname,
     });
     return jsonResponse(502, {
       error: "Authentication request failed. Verify SUPABASE_URL and network connectivity.",
@@ -90,11 +102,19 @@ exports.handler = async (event) => {
       status: errStatus,
       code: errCode,
       message: errMsg,
+      urlHostname: config.urlHostname,
+      constructedAuthPathname,
       hasUser: Boolean(data?.user),
       hasSession: Boolean(data?.session),
     });
 
     const lowerMsg = errMsg.toLowerCase();
+
+    if (errStatus === 404 || lowerMsg.includes("invalid path")) {
+      return jsonResponse(500, {
+        error: "Supabase Auth endpoint returned 404 (Invalid path). Verify SUPABASE_URL is the root project URL (https://PROJECT_REF.supabase.co).",
+      });
+    }
 
     if (errName === "AuthRetryableFetchError" || lowerMsg.includes("fetch failed")) {
       return jsonResponse(502, {

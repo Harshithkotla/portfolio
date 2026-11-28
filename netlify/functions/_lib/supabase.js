@@ -16,25 +16,78 @@ function classifyKey(key) {
   return "other";
 }
 
+function normalizeSupabaseUrl(rawUrl) {
+  const cleaned = cleanEnv(rawUrl);
+  if (!cleaned) {
+    return {
+      url: "",
+      urlValid: false,
+      hostname: "",
+      rawPathname: "",
+      hadUnexpectedPath: false,
+      hadSearchOrHash: false,
+    };
+  }
+
+  try {
+    const parsed = new URL(cleaned);
+    const isHttp = parsed.protocol === "https:" || parsed.protocol === "http:";
+    if (!isHttp || !parsed.hostname) {
+      return {
+        url: "",
+        urlValid: false,
+        hostname: "",
+        rawPathname: "",
+        hadUnexpectedPath: false,
+        hadSearchOrHash: false,
+      };
+    }
+
+    const rawPathname = parsed.pathname || "/";
+    const hadUnexpectedPath = rawPathname !== "/";
+    const hadSearchOrHash = Boolean(parsed.search || parsed.hash);
+
+    return {
+      url: parsed.origin,
+      urlValid: true,
+      hostname: parsed.hostname,
+      rawPathname,
+      hadUnexpectedPath,
+      hadSearchOrHash,
+    };
+  } catch {
+    return {
+      url: "",
+      urlValid: false,
+      hostname: "",
+      rawPathname: "",
+      hadUnexpectedPath: false,
+      hadSearchOrHash: false,
+    };
+  }
+}
+
 function getEnvConfig() {
-  const url = cleanEnv(process.env.SUPABASE_URL).replace(/\/+$/, "");
+  const urlInfo = normalizeSupabaseUrl(process.env.SUPABASE_URL);
   const anonKey = cleanEnv(process.env.SUPABASE_ANON_KEY);
   const serviceRoleKey = cleanEnv(process.env.SUPABASE_SERVICE_ROLE_KEY);
   const adminEmail = cleanEnv(process.env.ADMIN_EMAIL).toLowerCase();
   const bucket = cleanEnv(process.env.SUPABASE_STORAGE_BUCKET) || "portfolio-assets";
 
-  const urlValid = /^https?:\/\/.+/.test(url);
-
   return {
-    url,
-    urlValid,
+    url: urlInfo.url,
+    urlValid: urlInfo.urlValid,
+    urlHostname: urlInfo.hostname,
+    rawUrlPathname: urlInfo.rawPathname,
+    hadUnexpectedPath: urlInfo.hadUnexpectedPath,
+    hadSearchOrHash: urlInfo.hadSearchOrHash,
     anonKey,
     serviceRoleKey,
     anonKeyKind: classifyKey(anonKey),
     serviceKeyKind: classifyKey(serviceRoleKey),
     adminEmail,
     bucket,
-    isConfigured: Boolean(urlValid && anonKey && serviceRoleKey),
+    isConfigured: Boolean(urlInfo.urlValid && anonKey && serviceRoleKey),
   };
 }
 
@@ -160,6 +213,7 @@ async function requireAdmin(event) {
 
 module.exports = {
   COOKIE_NAME,
+  normalizeSupabaseUrl,
   getEnvConfig,
   getAnonClient,
   getServiceClient,
