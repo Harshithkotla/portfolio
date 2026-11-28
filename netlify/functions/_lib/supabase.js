@@ -2,20 +2,39 @@ const { createClient } = require("@supabase/supabase-js");
 
 const COOKIE_NAME = "hk_admin_session";
 
+function cleanEnv(val) {
+  return String(val || "")
+    .trim()
+    .replace(/^["']|["']$/g, "");
+}
+
+function classifyKey(key) {
+  if (!key) return "missing";
+  if (key.startsWith("sb_publishable_")) return "sb_publishable";
+  if (key.startsWith("sb_secret_")) return "sb_secret";
+  if (key.startsWith("eyJ")) return "jwt";
+  return "other";
+}
+
 function getEnvConfig() {
-  const url = process.env.SUPABASE_URL || "";
-  const anonKey = process.env.SUPABASE_ANON_KEY || "";
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-  const adminEmail = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
-  const bucket = process.env.SUPABASE_STORAGE_BUCKET || "portfolio-assets";
+  const url = cleanEnv(process.env.SUPABASE_URL).replace(/\/+$/, "");
+  const anonKey = cleanEnv(process.env.SUPABASE_ANON_KEY);
+  const serviceRoleKey = cleanEnv(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const adminEmail = cleanEnv(process.env.ADMIN_EMAIL).toLowerCase();
+  const bucket = cleanEnv(process.env.SUPABASE_STORAGE_BUCKET) || "portfolio-assets";
+
+  const urlValid = /^https?:\/\/.+/.test(url);
 
   return {
     url,
+    urlValid,
     anonKey,
     serviceRoleKey,
+    anonKeyKind: classifyKey(anonKey),
+    serviceKeyKind: classifyKey(serviceRoleKey),
     adminEmail,
     bucket,
-    isConfigured: Boolean(url && anonKey && serviceRoleKey),
+    isConfigured: Boolean(urlValid && anonKey && serviceRoleKey),
   };
 }
 
@@ -61,7 +80,11 @@ function extractToken(event) {
 }
 
 function buildSessionCookie(token, maxAgeSeconds = 60 * 60 * 8) {
-  const isProd = process.env.NODE_ENV === "production" || Boolean(process.env.URL && process.env.URL.startsWith("https://"));
+  const isProd =
+    process.env.NODE_ENV === "production" ||
+    process.env.NETLIFY === "true" ||
+    Boolean(process.env.URL && process.env.URL.startsWith("https://")) ||
+    Boolean(process.env.DEPLOY_PRIME_URL && process.env.DEPLOY_PRIME_URL.startsWith("https://"));
   const parts = [
     `${COOKIE_NAME}=${encodeURIComponent(token)}`,
     "Path=/",

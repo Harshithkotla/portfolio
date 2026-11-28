@@ -25,6 +25,11 @@ exports.handler = async (event) => {
     const serviceClient = getServiceClient();
     const { data, error } = await serviceClient.auth.getUser(token);
     if (error || !data?.user) {
+      console.warn("[auth-session] stage=getUser_failed", {
+        status: error?.status || null,
+        code: error?.code || null,
+        message: error?.message || "No user returned",
+      });
       return jsonResponse(200, {
         configured: true,
         authenticated: false,
@@ -33,6 +38,7 @@ exports.handler = async (event) => {
 
     const email = (data.user.email || "").trim().toLowerCase();
     if (config.adminEmail && email !== config.adminEmail) {
+      console.warn("[auth-session] stage=admin_email_mismatch");
       return jsonResponse(200, {
         configured: true,
         authenticated: false,
@@ -48,7 +54,11 @@ exports.handler = async (event) => {
       },
       bucket: config.bucket,
     });
-  } catch {
+  } catch (err) {
+    console.error("[auth-session] stage=exception", {
+      name: err?.name,
+      message: err?.message,
+    });
     return jsonResponse(200, {
       configured: true,
       authenticated: false,
