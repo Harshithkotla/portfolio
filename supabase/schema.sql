@@ -91,6 +91,13 @@ create policy "Public can read resume metadata"
 -- by Netlify Functions using the SUPABASE_SERVICE_ROLE_KEY after verifying
 -- the authenticated admin user's JWT and email. No client write policies are exposed.
 
+-- Explicit PostgreSQL table & schema grants (RLS remains enabled above)
+grant usage on schema public to anon, authenticated, service_role;
+grant select on table public.projects to anon, authenticated;
+grant select on table public.resume_metadata to anon, authenticated;
+grant select, insert, update, delete on table public.projects to service_role;
+grant select, insert, update, delete on table public.resume_metadata to service_role;
+
 -- 4. Storage Bucket (run in SQL editor or create via Supabase Dashboard)
 insert into storage.buckets (id, name, public)
 values ('portfolio-assets', 'portfolio-assets', true)

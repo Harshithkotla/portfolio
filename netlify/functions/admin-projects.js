@@ -88,8 +88,19 @@ exports.handler = async (event) => {
 
   const { serviceClient, config } = auth;
 
+  const logDbError = (operation, table, err) => {
+    console.error("[admin-projects] db_error", {
+      operation,
+      table,
+      serviceKeyKind: config.serviceKeyKind,
+      code: err?.code || null,
+      message: err?.message || "Unknown database error",
+      hint: err?.hint || null,
+    });
+  };
+
   if (event.httpMethod === "GET") {
-    const [{ data: projects, error: projErr }, { data: resumeMeta }] = await Promise.all([
+    const [{ data: projects, error: projErr }, { data: resumeMeta, error: metaErr }] = await Promise.all([
       serviceClient
         .from("projects")
         .select("*")
@@ -99,7 +110,11 @@ exports.handler = async (event) => {
     ]);
 
     if (projErr) {
+      logDbError("SELECT", "public.projects", projErr);
       return jsonResponse(500, { error: projErr.message });
+    }
+    if (metaErr && metaErr.code !== "PGRST116") {
+      logDbError("SELECT", "public.resume_metadata", metaErr);
     }
 
     return jsonResponse(200, {
@@ -141,6 +156,7 @@ exports.handler = async (event) => {
       .single();
 
     if (insertErr) {
+      logDbError("INSERT", "public.projects", insertErr);
       return jsonResponse(500, { error: `Database insert failed: ${insertErr.message}` });
     }
 
@@ -197,6 +213,7 @@ exports.handler = async (event) => {
       .single();
 
     if (updateErr) {
+      logDbError("UPDATE", "public.projects", updateErr);
       return jsonResponse(500, { error: `Database update failed: ${updateErr.message}` });
     }
 
@@ -235,6 +252,7 @@ exports.handler = async (event) => {
 
     const { error: delErr } = await serviceClient.from("projects").delete().eq("id", id);
     if (delErr) {
+      logDbError("DELETE", "public.projects", delErr);
       return jsonResponse(500, { error: `Delete failed: ${delErr.message}` });
     }
 

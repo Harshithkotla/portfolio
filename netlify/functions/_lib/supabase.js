@@ -178,6 +178,16 @@ async function requireAdmin(event) {
     };
   }
 
+  if (config.serviceKeyKind === "sb_publishable") {
+    console.error("[requireAdmin] stage=config_mismatch SUPABASE_SERVICE_ROLE_KEY holds an sb_publishable key");
+    return {
+      ok: false,
+      response: jsonResponse(500, {
+        error: "Server configuration error: SUPABASE_SERVICE_ROLE_KEY must be the secret/service_role key, not the publishable key.",
+      }),
+    };
+  }
+
   const token = extractToken(event);
   if (!token) {
     return {
@@ -189,6 +199,11 @@ async function requireAdmin(event) {
   const serviceClient = getServiceClient();
   const { data, error } = await serviceClient.auth.getUser(token);
   if (error || !data || !data.user) {
+    console.warn("[requireAdmin] stage=getUser_failed", {
+      status: error?.status || null,
+      code: error?.code || null,
+      message: error?.message || "No user returned",
+    });
     return {
       ok: false,
       response: jsonResponse(401, { error: "Unauthorized: invalid or expired session." }),
@@ -197,6 +212,7 @@ async function requireAdmin(event) {
 
   const userEmail = (data.user.email || "").trim().toLowerCase();
   if (config.adminEmail && userEmail !== config.adminEmail) {
+    console.warn("[requireAdmin] stage=admin_email_mismatch");
     return {
       ok: false,
       response: jsonResponse(403, { error: "Forbidden: account is not authorized as administrator." }),
