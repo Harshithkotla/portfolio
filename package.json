@@ -1,0 +1,14 @@
+{
+  "name": "harshith-kotla-portfolio",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Harshith Kotla Full-Stack & AI Web Application Developer Portfolio with Private Admin Dashboard and Automatic Resume PDF Generator",
+  "scripts": {
+    "build": "node scripts/verify-build.js",
+    "test:resume": "node scripts/test-resume-pdf.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "pdfkit": "^0.16.0"
+  }
+}
